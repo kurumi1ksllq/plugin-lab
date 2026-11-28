@@ -51,6 +51,15 @@
 > 去扩展名匹配、第 3 级模糊双向包含（唯一候选加载 / 多候选返回 `ambiguous plugin name`
 > + `candidates` 数组）。属协议命令寻址语义扩展，不新增导出 schema，契约见 §12。
 
+>
+> 2026-11-29 变更记录（issue #135，关联 #92 路径 B）：新增 IPC 协议命令 `blacklistPlugin`
+> ——把插件路径运行时登记进持久黑名单并立即落盘（`addToBlacklistLocked` + `saveCache()`，
+> 同 child onCrash 写入对；幂等；仅登记不卸载），使宿主杀手插件（UADx 1176 等）无需手改
+> `pluginlist.xml` 即可经 loadPlugin 黑名单寻址 → measure 子进程路由。请求
+> `{"cmd":"blacklistPlugin","path":...}` → 成功 `{"ok":true,"blacklisted":true,"name":...}`，
+> 失败 `path required` / `no plugin manager`。属协议命令，不入 §9 导出 schema；契约见
+> `source/ipc/AGENTS.md` 协议表，测试 `tests/CommandParserBlacklistCommandTests.cpp`。
+>
 ## 导出类型一览
 
 | type 值              | 导出函数                  | 覆盖建模维度                              |

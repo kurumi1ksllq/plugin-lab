@@ -1,0 +1,40 @@
+{
+  "issue": 135,
+  "grade": "standard",
+  "stage": "dev",
+  "updatedAt": "2026-11-29T06:12:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "issue 开票 + 分支",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "TDD 红绿：blacklistPlugin 四件套",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "文档同步 SPEC/ipc-AGENTS",
+      "state": "done"
+    },
+    {
+      "id": 4,
+      "title": "PR + CI + 双轴 review",
+      "state": "todo"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "none"
+  },
+  "review": {
+    "state": "not-started",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}

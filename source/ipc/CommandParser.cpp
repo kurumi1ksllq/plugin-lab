@@ -424,6 +424,7 @@ juce::String CommandParser::handleCommand (const juce::String& jsonCommand)
     // below mirror the pre-refactor if-chain exactly (each protocol command
     // string is distinct, so dispatch order is irrelevant).
     if (cmd == Protocol::Command::getScanStatus
+        || cmd == Protocol::Command::blacklistPlugin
         || cmd == "loadPlugin"
         || cmd == "setParam"
         || cmd == "getParams"
@@ -479,6 +480,29 @@ juce::String CommandParser::handleControlCommands (const juce::DynamicObject& ob
             + R"(,"blacklisted":)" + juce::String (s.blacklisted)
             + R"(,"hangCount":)" + juce::String (s.hangCount)
             + R"(,"currentFile":")" + escapeJsonString (s.currentFile) + "\"");
+    }
+
+    // --- blacklistPlugin (issue #135, #92 path B): register a plugin path
+    //     into the persistent blacklist and save the cache immediately —
+    //     the same write pair the child onCrash handler uses (Main.cpp).
+    //     Register-only: never unloads/kills an in-host instance. Idempotent
+    //     (KnownPluginList::addToBlacklist semantics). Served on the worker
+    //     like setParam (fast, mutex-guarded + atomic cache write).
+    if (cmd == Protocol::Command::blacklistPlugin)
+    {
+        auto path = obj.getProperty ("path").toString();
+        if (path.isEmpty())
+            return Protocol::makeResponse (false, R"("error":"path required")");
+
+        if (pluginManager == nullptr)
+            return Protocol::makeResponse (false, R"("error":"no plugin manager")");
+
+        pluginManager->addToBlacklistLocked (path);
+        pluginManager->saveCache();
+
+        const auto name = juce::File (path).getFileNameWithoutExtension();
+        return Protocol::makeResponse (true,
+            R"("blacklisted":true,"name":")" + escapeJsonString (name) + "\"");
     }
 
     // --- loadPlugin ---

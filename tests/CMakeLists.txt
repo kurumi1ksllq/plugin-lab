@@ -45,6 +45,7 @@ target_sources(unit_tests PRIVATE
     CommandParserConcurrencyTests.cpp
     CommandParserRoutingTests.cpp
     CommandParserLoadPluginBlacklistTests.cpp
+    CommandParserBlacklistCommandTests.cpp
     PluginManagerTests.cpp
     FilePlaybackTests.cpp NoiseGeneratorTests.cpp EnvelopeSignalTests.cpp MultiToneTests.cpp SequentialToneTests.cpp
     GainReductionTests.cpp ScanEngineTests.cpp
