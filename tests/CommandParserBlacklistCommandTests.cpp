@@ -10,6 +10,8 @@
  */
 #include <catch2/catch_test_macros.hpp>
 
+#include <atomic>
+
 #include "../source/ipc/CommandParser.h"
 #include "../source/ipc/Protocol.h"
 #include "../source/host/PluginManager.h"
@@ -25,6 +27,35 @@ namespace
     {
         juce::MessageManager::getInstance();
     }
+
+    /** Flush any pending MessageManager callbacks queued via callAsync
+        (CommandParserTests.cpp precedent). */
+    void flushMessageManager (int timeoutMs = 100)
+    {
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (timeoutMs);
+    }
+
+    /** Per-test cache isolation (PluginManagerTests TempCacheDir pattern):
+        blacklistPlugin persists via saveCache() — without redirecting the
+        cache file every registration would overwrite the developer's real
+        %APPDATA%/PluginLab/pluginlist.xml (ChildHostParity precedent:
+        "saveCache on timeout must not touch the real cache"). */
+    class TempCacheDir
+    {
+    public:
+        TempCacheDir()
+        {
+            dir = juce::File::getSpecialLocation (juce::File::SpecialLocationType::tempDirectory)
+                      .getChildFile ("pluginlab_blacklist_cmd_test");
+            dir.deleteRecursively();
+            dir.createDirectory();
+        }
+
+        ~TempCacheDir() { dir.deleteRecursively(); }
+
+        juce::File cacheFile() const { return dir.getChildFile ("pluginlist.xml"); }
+        juce::File dir;
+    };
 }
 
 //==============================================================================
@@ -36,12 +67,15 @@ TEST_CASE ("CommandParser: blacklistPlugin without path fails with path required
 {
     ensureMessageManager();
 
+    // ---- Arrange ----
     PluginManager pm;
     CommandParser parser;
     parser.setPluginManager (&pm);
 
+    // ---- Act ----
     auto response = parser.handleCommand (R"({"cmd":"blacklistPlugin"})");
 
+    // ---- Assert ----
     REQUIRE (response.contains ("\"ok\":false"));
     REQUIRE (response.contains ("path required"));
 }
@@ -51,10 +85,13 @@ TEST_CASE ("CommandParser: blacklistPlugin without a plugin manager fails",
 {
     ensureMessageManager();
 
+    // ---- Arrange ----
     CommandParser parser;   // no setPluginManager
 
+    // ---- Act ----
     auto response = parser.handleCommand (R"({"cmd":"blacklistPlugin","path":"C:\fake\Killer.vst3"})");
 
+    // ---- Assert ----
     REQUIRE (response.contains ("\"ok\":false"));
     REQUIRE (response.contains ("no plugin manager"));
 }
@@ -68,16 +105,18 @@ TEST_CASE ("CommandParser: blacklistPlugin registers and reports ok",
 {
     ensureMessageManager();
 
+    TempCacheDir tmp;
     PluginManager pm;
+    pm.setCacheFile (tmp.cacheFile());
     CommandParser parser;
     parser.setPluginManager (&pm);
 
     auto response = parser.handleCommand (
-        R"({"cmd":"blacklistPlugin","path":"C:\plugins\UADx 1176.vst3"})");
+        R"({"cmd":"blacklistPlugin","path":"UADx 1176.vst3"})");
 
     REQUIRE (response.contains ("\"ok\":true"));
     REQUIRE (response.contains ("\"blacklisted\":true"));
-    REQUIRE (response.contains ("UADx 1176"));
+    REQUIRE (response.contains ("\"name\":\"UADx 1176\""));
 }
 
 TEST_CASE ("CommandParser: blacklistPlugin registration is visible to getScanStatus and loadPlugin",
@@ -85,17 +124,29 @@ TEST_CASE ("CommandParser: blacklistPlugin registration is visible to getScanSta
 {
     ensureMessageManager();
 
+    // ---- Arrange ----
+    TempCacheDir tmp;
     PluginManager pm;
+    pm.setCacheFile (tmp.cacheFile());
     CommandParser parser;
     parser.setPluginManager (&pm);
+
+    std::atomic<bool> callbackFired { false };
+    juce::PluginDescription capturedDesc;
+    parser.setLoadPluginCallback ([&] (const juce::PluginDescription& d) {
+        callbackFired.store (true);
+        capturedDesc = d;
+    });
 
     // Baseline: empty blacklist.
     auto before = parser.handleCommand (R"({"cmd":"getScanStatus"})");
     REQUIRE (before.contains ("\"blacklisted\":0"));
 
-    // Register.
+    // ---- Act ----
     auto reg = parser.handleCommand (
         R"({"cmd":"blacklistPlugin","path":"Blacklisted.vst3"})");
+
+    // ---- Assert ----
     REQUIRE (reg.contains ("\"ok\":true"));
 
     // The count moved (routing consumed the entry).
@@ -107,6 +158,12 @@ TEST_CASE ("CommandParser: blacklistPlugin registration is visible to getScanSta
     auto load = parser.handleCommand (R"({"cmd":"loadPlugin","path":"Blacklisted"})");
     REQUIRE (load.contains ("\"ok\":true"));
     REQUIRE (load.contains ("\"blacklisted\":true"));
+
+    // The fallback really dispatches through loadPluginCallback (async,
+    // message thread) — flush and confirm, mirroring the sister file.
+    flushMessageManager (200);
+    REQUIRE (callbackFired.load());
+    REQUIRE (capturedDesc.fileOrIdentifier == "Blacklisted.vst3");
 }
 
 TEST_CASE ("CommandParser: blacklistPlugin is idempotent for the same path",
@@ -114,7 +171,9 @@ TEST_CASE ("CommandParser: blacklistPlugin is idempotent for the same path",
 {
     ensureMessageManager();
 
+    TempCacheDir tmp;
     PluginManager pm;
+    pm.setCacheFile (tmp.cacheFile());
     CommandParser parser;
     parser.setPluginManager (&pm);
 

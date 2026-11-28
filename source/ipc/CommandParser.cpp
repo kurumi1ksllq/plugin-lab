@@ -487,7 +487,10 @@ juce::String CommandParser::handleControlCommands (const juce::DynamicObject& ob
     //     the same write pair the child onCrash handler uses (Main.cpp).
     //     Register-only: never unloads/kills an in-host instance. Idempotent
     //     (KnownPluginList::addToBlacklist semantics). Served on the worker
-    //     like setParam (fast, mutex-guarded + atomic cache write).
+    //     like setParam. Note: saveCache() serializes the blacklist without
+    //     knownListGuard (JUCE's createXml reads it unlocked — verifier-M1
+    //     documents this existing gap; the onCrash handler shares it), so a
+    //     concurrent scan-watchdog blacklist write can tear this read.
     if (cmd == Protocol::Command::blacklistPlugin)
     {
         auto path = obj.getProperty ("path").toString();
@@ -497,7 +500,16 @@ juce::String CommandParser::handleControlCommands (const juce::DynamicObject& ob
         if (pluginManager == nullptr)
             return Protocol::makeResponse (false, R"("error":"no plugin manager")");
 
-        pluginManager->addToBlacklistLocked (path);
+        // Bundle-key normalization — same truncation as the child onCrash
+        // handler (Main.cpp): JUCE's scan skip is an exact-match on the
+        // blacklisted id, and directory-bundle enumeration produces the
+        // inner-DLL id, so a verbatim inner-DLL path would not stop a rescan.
+        auto key = path;
+        const auto contentsIdx = key.indexOf ("\\Contents");
+        if (contentsIdx > 0)
+            key = key.substring (0, contentsIdx);
+
+        pluginManager->addToBlacklistLocked (key);
         pluginManager->saveCache();
 
         const auto name = juce::File (path).getFileNameWithoutExtension();
