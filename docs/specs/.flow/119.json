@@ -2,7 +2,7 @@
   "issue": 119,
   "grade": "standard",
   "stage": "ci",
-  "updatedAt": "2026-11-29T09:45:00+08:00",
+  "updatedAt": "2026-11-29T11:00:00+08:00",
   "tickets": [
     {
       "id": 1,
@@ -31,7 +31,7 @@
     "status": "unknown"
   },
   "review": {
-    "state": "not-started",
+    "state": "running",
     "axes": 2
   },
   "merge": {

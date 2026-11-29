@@ -37,3 +37,27 @@ grade: standard（新增 golden 测试文件 + Export.cpp 重构；多文件、�
 
 - 双轴 review 正常执行
 - 本机 Linux 可完整验证 Export.cpp（纯 JUCE 跨平台，无 Win32 依赖）→ 红绿与 golden 均在本机完成，CI 兜底
+
+## 变更点
+
+1. **22 → 14 个公开函数**：spec 初稿写的「22 个函数」把源码里的 static helper 也算进去了；
+   实际 `Export.h` 只声明 13 个 `*ToJSON` + `writeToFile` = 14。边界本身没被破坏（diff 未碰 Export.h），
+   只是数字口径错了，已更正。
+
+2. **一处有意的字节变更（轴1 审查发现，原本会静默）**：`scanToJSON` 的 `grTimeline` / `stereoWidth`
+   两个防御分支，旧实现先写 `"result": {\n` 再 `dropLastCharacters(2)`，会把开括号也削掉，
+   产出**非法 JSON**（`"result": \n      }`）。新 `dropTrailingSeparator` 带 `endsWith` 守卫只削 `,\n`，
+   产出合法 JSON。方向是修 bug，但确实改了字节——已补 2 条 golden 锁住新字节 + 断言 `JSON::parse` 不返回 undefined，
+   并在 golden 注释里写明来龙去脉。生产路径不可达（`scan` 命令拒绝这两 type），仅公开 API 层可见。
+
+3. **golden 覆盖面按轴1 的变异测试补强**：初版 10 条 golden 被变异测试验出 3 个盲区
+   （dataset 只覆盖 4/10 个块、scanToJSON 只覆盖 1/3 个可达 type、context 全默认值导致
+   `appendSourceBlock` 条件逗号零覆盖）。现为 18 条，覆盖全部 10 个公开 `*ToJSON`、scan 的 3 个可达 type、
+   dataset 的全块填充与 grTimeline-无-tau 分支、满配 context、以及两个防御分支。
+   两个变异（dataset else 分支加空格、scan harmonic 缩进多一空格）已验证会变红。
+
+4. **`.gitattributes` 的 `eol=lf`**：轴1 指出我的注释理由不成立（C++ 翻译阶段 1 会把 CRLF 规范成 LF，
+   raw literal 里不会真的出现 `\r\n`）。pin 保留，但理由改为「避免 literal 区域的无意义 diff」。
+
+5. **`AGENTS.md` 补 `refactor/*` 分支前缀**：超出 #119 票面边界的小改动，但属于连续三票
+   （#116/#117/#119）已经在用的既有惯例，单独开 docs 票成本高于收益，故随票带上并在 PR 描述里声明。

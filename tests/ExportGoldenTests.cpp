@@ -166,6 +166,53 @@ namespace
         ctx.blockSize = 512;
         return ctx;
     }
+
+    /** Every conditional context field lit at once: paramSnapshot, a
+     *  non-default excitation, and all six optional source fields — so
+     *  appendSourceBlock's conditional-comma path is inside the byte
+     *  contract (axis-1 review: the default-only fixture left it
+     *  uncovered). */
+    Export::Context makeGoldenFullContext()
+    {
+        Export::Context ctx = makeGoldenContext();
+        ctx.paramSnapshot = "{\"gain\": 0.5}";
+        ctx.excitation = "mls";
+        ctx.source.type = "file";
+        ctx.source.filePath = "C:/samples/take01.wav";
+        ctx.source.sourceSampleRate = 44100.0;
+        ctx.source.resampleRatio = 1.08843537;
+        ctx.source.durationSec = 17.0;
+        ctx.source.noiseType = "pink";
+        ctx.source.seed = 42;
+        return ctx;
+    }
+
+    /** Scan family carrying harmonic results — exercises the
+     *  appendScanFamily harmonic branch (moved out of scanToJSON). */
+    ScanEngine::ScanResult makeGoldenScanHarmonic()
+    {
+        auto scan = makeScanResult();
+        for (auto& e : scan.family)
+        {
+            e.harmonic.sampleRate = 48000.0;
+            e.harmonic.tones.push_back ({ 1000.0, -6.0, 0.5, { { 2, 2000.0, -40.0, 0.1 } } });
+        }
+        return scan;
+    }
+
+    /** Scan family carrying compression curves — the other moved branch. */
+    ScanEngine::ScanResult makeGoldenScanCompression()
+    {
+        auto scan = makeScanResult();
+        for (auto& e : scan.family)
+        {
+            e.compression.curve = { { -60.0, -60.0, 0.0 }, { -30.0, -24.0, 5.0 } };
+            e.compression.fitted.ratio = 2.0;
+            e.compression.fitted.thresholdDB = -20.0;
+            e.compression.fitted.kneeDB = 3.0;
+        }
+        return scan;
+    }
 }
 
 //==============================================================================
@@ -782,6 +829,486 @@ static const char* const kGoldenStereo = R"GOLDEN({
 }
 )GOLDEN";
 
+static const char* const kGoldenFreqFullContext = R"GOLDEN({
+  "type": "frequency_response",
+  "plugin": "UnitTest",
+  "class_id": "com.example.golden",
+  "latency_samples": 64,
+  "sample_rate": 48000,
+  "measurement": {
+    "sample_rate": 48000,
+    "block_size": 512,
+    "excitation": "mls"
+  },
+  "parameter_snapshot": {"gain": 0.5},
+  "source": {
+    "type": "file",
+    "file_path": "C:/samples/take01.wav",
+    "sample_rate": 44100,
+    "resample_ratio": 1.08844,
+    "duration_sec": 17,
+    "noise_type": "pink",
+    "seed": 42
+  },
+  "raw": [
+    {"f": 100.0, "mag": -3.00, "phase": 12.00},
+    {"f": 1000.0, "mag": 0.00, "phase": 0.00},
+    {"f": 10000.0, "mag": -6.00, "phase": -45.00}
+  ],
+  "smoothed_1_12": [
+  ],
+  "smoothed_1_3": [
+  ]
+}
+)GOLDEN";
+
+static const char* const kGoldenRawFullContext = R"GOLDEN({
+  "type": "raw_capture",
+  "plugin": "UnitTest",
+  "class_id": "com.example.golden",
+  "latency_samples": 64,
+  "parameter_snapshot": {"gain": 0.5},
+  "source": {
+    "type": "file",
+    "file_path": "C:/samples/take01.wav",
+    "sample_rate": 44100,
+    "resample_ratio": 1.08844,
+    "duration_sec": 17,
+    "noise_type": "pink",
+    "seed": 42
+  },
+  "samples": 48000,
+  "sample_rate": 48000,
+  "block_size": 256
+}
+)GOLDEN";
+
+static const char* const kGoldenScanHarmonic = R"GOLDEN({
+  "type": "scan",
+  "context": {
+    "plugin": "UnitTest",
+    "class_id": "com.example.golden",
+    "latency_samples": 64,
+    "sample_rate": 48000,
+    "measurement": {
+      "sample_rate": 48000,
+      "block_size": 512
+    },
+    "parameter_snapshot": {},
+    "source": {
+      "type": "signal"
+    }
+  },
+  "scan": {
+    "param_id": "gain",
+    "param_name": "Gain",
+    "values": [0.000000, 0.500000, 1.000000],
+    "param_texts": ["0.00 dB", "0.50 dB", "1.00 dB"]
+  },
+  "family": [
+    {
+      "param_value_normalized": 0.000000,
+      "param_value_text": "0.00 dB",
+      "latency_samples": 32,
+      "result": {
+        "tones": [
+          {
+            "fundamental_hz": 1000.0,
+            "fundamental_db": -6.00,
+            "thd_percent": 0.5000,
+            "harmonics": [
+              {"order": 2, "freq": 2000.0, "mag_db": -40.00, "percent": 0.1000}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "param_value_normalized": 0.500000,
+      "param_value_text": "0.50 dB",
+      "latency_samples": 82,
+      "result": {
+        "tones": [
+          {
+            "fundamental_hz": 1000.0,
+            "fundamental_db": -6.00,
+            "thd_percent": 0.5000,
+            "harmonics": [
+              {"order": 2, "freq": 2000.0, "mag_db": -40.00, "percent": 0.1000}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "param_value_normalized": 1.000000,
+      "param_value_text": "1.00 dB",
+      "latency_samples": 132,
+      "result": {
+        "tones": [
+          {
+            "fundamental_hz": 1000.0,
+            "fundamental_db": -6.00,
+            "thd_percent": 0.5000,
+            "harmonics": [
+              {"order": 2, "freq": 2000.0, "mag_db": -40.00, "percent": 0.1000}
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
+)GOLDEN";
+
+static const char* const kGoldenScanCompression = R"GOLDEN({
+  "type": "scan",
+  "context": {
+    "plugin": "UnitTest",
+    "class_id": "com.example.golden",
+    "latency_samples": 64,
+    "sample_rate": 48000,
+    "measurement": {
+      "sample_rate": 48000,
+      "block_size": 512
+    },
+    "parameter_snapshot": {},
+    "source": {
+      "type": "signal"
+    }
+  },
+  "scan": {
+    "param_id": "gain",
+    "param_name": "Gain",
+    "values": [0.000000, 0.500000, 1.000000],
+    "param_texts": ["0.00 dB", "0.50 dB", "1.00 dB"]
+  },
+  "family": [
+    {
+      "param_value_normalized": 0.000000,
+      "param_value_text": "0.00 dB",
+      "latency_samples": 32,
+      "result": {
+        "curve": [
+          {"input_db": -60.00, "output_db": -60.00, "gr_db": 0.00},
+          {"input_db": -30.00, "output_db": -24.00, "gr_db": 5.00}
+        ],
+        "fitted": {
+          "ratio": 2.00,
+          "threshold_db": -20.00,
+          "knee_db": 3.00
+        }
+      }
+    },
+    {
+      "param_value_normalized": 0.500000,
+      "param_value_text": "0.50 dB",
+      "latency_samples": 82,
+      "result": {
+        "curve": [
+          {"input_db": -60.00, "output_db": -60.00, "gr_db": 0.00},
+          {"input_db": -30.00, "output_db": -24.00, "gr_db": 5.00}
+        ],
+        "fitted": {
+          "ratio": 2.00,
+          "threshold_db": -20.00,
+          "knee_db": 3.00
+        }
+      }
+    },
+    {
+      "param_value_normalized": 1.000000,
+      "param_value_text": "1.00 dB",
+      "latency_samples": 132,
+      "result": {
+        "curve": [
+          {"input_db": -60.00, "output_db": -60.00, "gr_db": 0.00},
+          {"input_db": -30.00, "output_db": -24.00, "gr_db": 5.00}
+        ],
+        "fitted": {
+          "ratio": 2.00,
+          "threshold_db": -20.00,
+          "knee_db": 3.00
+        }
+      }
+    }
+  ]
+}
+)GOLDEN";
+
+static const char* const kGoldenDatasetAll = R"GOLDEN({
+  "type": "dataset",
+  "context": {
+    "plugin": "UnitTest",
+    "class_id": "com.example.golden",
+    "latency_samples": 64,
+    "sample_rate": 48000,
+    "measurement": {
+      "sample_rate": 48000,
+      "block_size": 512
+    },
+    "parameter_snapshot": {},
+    "source": {
+      "type": "signal"
+    }
+  },
+  "note": "everything",
+  "scan": {
+    "param_id": "gain",
+    "param_name": "Gain",
+    "values": [0.000000, 0.500000, 1.000000],
+    "param_texts": ["0.00 dB", "0.50 dB", "1.00 dB"],
+    "family": [
+      {
+        "param_value_normalized": 0.000000,
+        "param_value_text": "0.00 dB",
+        "latency_samples": 32,
+        "result": {
+          "raw": [
+            {"f": 100.0, "mag": -3.00, "phase": 12.00},
+            {"f": 1000.0, "mag": 0.00, "phase": 0.00},
+            {"f": 10000.0, "mag": -6.00, "phase": -45.00}
+          ],
+          "smoothed_1_12": [
+          ],
+          "smoothed_1_3": [
+          ]
+        }
+      },
+      {
+        "param_value_normalized": 0.500000,
+        "param_value_text": "0.50 dB",
+        "latency_samples": 82,
+        "result": {
+          "raw": [
+            {"f": 100.0, "mag": 3.00, "phase": 12.00},
+            {"f": 1000.0, "mag": 6.00, "phase": 0.00},
+            {"f": 10000.0, "mag": 0.00, "phase": -45.00}
+          ],
+          "smoothed_1_12": [
+          ],
+          "smoothed_1_3": [
+          ]
+        }
+      },
+      {
+        "param_value_normalized": 1.000000,
+        "param_value_text": "1.00 dB",
+        "latency_samples": 132,
+        "result": {
+          "raw": [
+            {"f": 100.0, "mag": 9.00, "phase": 12.00},
+            {"f": 1000.0, "mag": 12.00, "phase": 0.00},
+            {"f": 10000.0, "mag": 6.00, "phase": -45.00}
+          ],
+          "smoothed_1_12": [
+          ],
+          "smoothed_1_3": [
+          ]
+        }
+      }
+    ]
+  },
+  "nonlinear_family": {
+    "family": [
+      {
+        "input_level_db": -24.00,
+        "valid": true,
+        "tones": [
+          {
+            "fundamental_hz": 400.0,
+            "fundamental_db": -24.00,
+            "thd_percent": 0.0000,
+            "harmonics": [
+              {"order": 2, "freq": 800.0, "mag_db": -64.00, "percent": 1.0000}
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "frequency_response": {
+    "raw": [
+      {"f": 100.0, "mag": -3.00, "phase": 12.00},
+      {"f": 1000.0, "mag": 0.00, "phase": 0.00},
+      {"f": 10000.0, "mag": -6.00, "phase": -45.00}
+    ],
+    "smoothed_1_12": [
+    ],
+    "smoothed_1_3": [
+    ]
+  },
+  "harmonic": {
+    "tones": [
+      {
+        "fundamental_hz": 1000.0,
+        "fundamental_db": -6.00,
+        "thd_percent": 0.5000,
+        "harmonics": [
+          {"order": 2, "freq": 2000.0, "mag_db": -40.00, "percent": 0.1000}
+        ]
+      }
+    ]
+  },
+  "compression": {
+    "curve": [
+      {"input_db": -60.00, "output_db": -60.00, "gr_db": 0.00}
+    ],
+    "fitted": {
+      "ratio": 2.00,
+      "threshold_db": 0.00,
+      "knee_db": 0.00
+    }
+  },
+  "stereo_width": {
+    "mid_response": [
+      {"f": 100.0, "mag": -1.50, "phase": 12.00}
+    ],
+    "side_response": [
+      {"f": 100.0, "mag": -4.50, "phase": 7.00}
+    ],
+    "correlation": [
+      {"f": 100.0, "rho": 0.8750}
+    ],
+    "width_db": [
+      {"f": 100.0, "width_db": 3.00}
+    ]
+  }
+}
+)GOLDEN";
+
+static const char* const kGoldenDatasetGrNoTau = R"GOLDEN({
+  "type": "dataset",
+  "context": {
+    "plugin": "UnitTest",
+    "class_id": "com.example.golden",
+    "latency_samples": 64,
+    "sample_rate": 48000,
+    "measurement": {
+      "sample_rate": 48000,
+      "block_size": 512
+    },
+    "parameter_snapshot": {},
+    "source": {
+      "type": "signal"
+    }
+  },
+  "gr_timeline": {
+    "gr": {
+      "sample_rate": 48000.0,
+      "num_points": 3,
+      "timeline": [
+        {"t": 0.0000, "gr_db": 0.00},
+        {"t": 0.0050, "gr_db": -6.00},
+        {"t": 0.0100, "gr_db": -6.00}
+      ]
+    }
+  }
+}
+)GOLDEN";
+
+static const char* const kGoldenScanGrEmpty = R"GOLDEN({
+  "type": "scan",
+  "context": {
+    "plugin": "UnitTest",
+    "class_id": "com.example.golden",
+    "latency_samples": 64,
+    "sample_rate": 48000,
+    "measurement": {
+      "sample_rate": 48000,
+      "block_size": 512
+    },
+    "parameter_snapshot": {},
+    "source": {
+      "type": "signal"
+    }
+  },
+  "scan": {
+    "param_id": "gain",
+    "param_name": "Gain",
+    "values": [0.000000, 0.500000, 1.000000],
+    "param_texts": ["0.00 dB", "0.50 dB", "1.00 dB"]
+  },
+  "family": [
+    {
+      "param_value_normalized": 0.000000,
+      "param_value_text": "0.00 dB",
+      "latency_samples": 32,
+      "result": {
+
+      }
+    },
+    {
+      "param_value_normalized": 0.500000,
+      "param_value_text": "0.50 dB",
+      "latency_samples": 82,
+      "result": {
+
+      }
+    },
+    {
+      "param_value_normalized": 1.000000,
+      "param_value_text": "1.00 dB",
+      "latency_samples": 132,
+      "result": {
+
+      }
+    }
+  ]
+}
+)GOLDEN";
+
+static const char* const kGoldenScanStereoEmpty = R"GOLDEN({
+  "type": "scan",
+  "context": {
+    "plugin": "UnitTest",
+    "class_id": "com.example.golden",
+    "latency_samples": 64,
+    "sample_rate": 48000,
+    "measurement": {
+      "sample_rate": 48000,
+      "block_size": 512
+    },
+    "parameter_snapshot": {},
+    "source": {
+      "type": "signal"
+    }
+  },
+  "scan": {
+    "param_id": "gain",
+    "param_name": "Gain",
+    "values": [0.000000, 0.500000, 1.000000],
+    "param_texts": ["0.00 dB", "0.50 dB", "1.00 dB"]
+  },
+  "family": [
+    {
+      "param_value_normalized": 0.000000,
+      "param_value_text": "0.00 dB",
+      "latency_samples": 32,
+      "result": {
+
+      }
+    },
+    {
+      "param_value_normalized": 0.500000,
+      "param_value_text": "0.50 dB",
+      "latency_samples": 82,
+      "result": {
+
+      }
+    },
+    {
+      "param_value_normalized": 1.000000,
+      "param_value_text": "1.00 dB",
+      "latency_samples": 132,
+      "result": {
+
+      }
+    }
+  ]
+}
+)GOLDEN";
+
 //==============================================================================
 // Byte-golden cases
 //==============================================================================
@@ -917,4 +1444,165 @@ TEST_CASE ("golden: stereoWidthToJSON output is byte-identical", "[export][golde
 
     // ---- Assert ----
     REQUIRE (json == juce::String (kGoldenStereo));
+}
+
+TEST_CASE ("golden: freqResponseToJSON with a fully-populated context is byte-identical",
+           "[export][golden][freq][full-context]")
+{
+    // ---- Arrange ----
+    const auto ctx = makeGoldenFullContext();
+
+    // ---- Act ----
+    const auto json = Export::freqResponseToJSON (makeFreqResult(), ctx);
+
+    // ---- Assert ----
+    REQUIRE (json == juce::String (kGoldenFreqFullContext));
+}
+
+TEST_CASE ("golden: rawCaptureToJSON with a fully-populated context is byte-identical",
+           "[export][golden][raw][full-context]")
+{
+    // ---- Arrange ----
+    const auto ctx = makeGoldenFullContext();
+
+    // ---- Act ----
+    const auto json = Export::rawCaptureToJSON (48000, 48000.0, 256, ctx);
+
+    // ---- Assert ----
+    REQUIRE (json == juce::String (kGoldenRawFullContext));
+}
+
+TEST_CASE ("golden: scanToJSON with harmonic results is byte-identical",
+           "[export][golden][scan][harmonic]")
+{
+    // ---- Arrange ----
+    const auto ctx = makeGoldenContext();
+
+    // ---- Act ----
+    const auto json = Export::scanToJSON (makeGoldenScanHarmonic(),
+                                          MeasurementSession::Type::harmonicAnalysis, ctx);
+
+    // ---- Assert ----
+    REQUIRE (json == juce::String (kGoldenScanHarmonic));
+}
+
+TEST_CASE ("golden: scanToJSON with compression results is byte-identical",
+           "[export][golden][scan][compression]")
+{
+    // ---- Arrange ----
+    const auto ctx = makeGoldenContext();
+
+    // ---- Act ----
+    const auto json = Export::scanToJSON (makeGoldenScanCompression(),
+                                          MeasurementSession::Type::compressionCurve, ctx);
+
+    // ---- Assert ----
+    REQUIRE (json == juce::String (kGoldenScanCompression));
+}
+
+TEST_CASE ("golden: datasetToJSON with every block filled is byte-identical",
+           "[export][golden][dataset][all-blocks]")
+{
+    // ---- Arrange ----
+    const auto ctx = makeGoldenContext();
+    auto scan = makeScanResult();
+    auto freq = makeFreqResult();
+    auto harmonic = HarmonicAnalysis::Result {};
+    harmonic.sampleRate = 48000.0;
+    harmonic.tones.push_back ({ 1000.0, -6.0, 0.5, { { 2, 2000.0, -40.0, 0.1 } } });
+    auto compression = CompressionCurve::Result {};
+    compression.curve = { { -60.0, -60.0, 0.0 } };
+    compression.fitted.ratio = 2.0;
+    auto nonlinear = HarmonicFamily::FamilyResult {};
+    nonlinear.levelsDB = { -24.0 };
+    {
+        HarmonicFamily::FamilyEntry e;
+        e.inputLevelDB = -24.0;
+        HarmonicAnalysis::ToneResult tone;
+        tone.fundamentalFreq = 400.0;
+        tone.fundamentalDB = -24.0;
+        tone.thdPercent = 0.0;
+        tone.harmonics = { { 2, 800.0, -64.0, 1.0 } };
+        e.tones.push_back (tone);
+        e.valid = true;
+        nonlinear.entries.push_back (e);
+    }
+    auto stereo = StereoAnalysis::Result {};
+    stereo.sampleRate = 48000.0;
+    stereo.valid = true;
+    stereo.midResponse = { { 100.0, -1.5, 12.0 } };
+    stereo.sideResponse = { { 100.0, -4.5, 7.0 } };
+    stereo.correlation = { { 100.0, 0.875 } };
+    stereo.widthDB = { { 100.0, 3.0 } };
+
+    Export::Dataset ds;
+    ds.scan = &scan;
+    ds.scanType = MeasurementSession::Type::frequencyResponse;
+    ds.freq = &freq;
+    ds.harmonic = &harmonic;
+    ds.compression = &compression;
+    ds.nonlinearFamily = &nonlinear;
+    ds.stereo = &stereo;
+    ds.measurementNote = "everything";
+
+    // ---- Act ----
+    const auto json = Export::datasetToJSON (ds, ctx);
+
+    // ---- Assert ----
+    REQUIRE (json == juce::String (kGoldenDatasetAll));
+}
+
+TEST_CASE ("golden: datasetToJSON with grTimeline but no tau is byte-identical",
+           "[export][golden][dataset][gr-no-tau]")
+{
+    // ---- Arrange ----
+    const auto ctx = makeGoldenContext();
+    auto gr = makeGRResult();
+
+    Export::Dataset ds;
+    ds.grTimeline = &gr;
+    // grTau intentionally left null — this is the else branch the refactor
+    // touched (no tau means no tau block, and the comma before it must go).
+
+    // ---- Act ----
+    const auto json = Export::datasetToJSON (ds, ctx);
+
+    // ---- Assert ----
+    REQUIRE (json == juce::String (kGoldenDatasetGrNoTau));
+}
+
+TEST_CASE ("golden: scanToJSON grTimeline defensive branch is byte-identical",
+           "[export][golden][scan][defensive]")
+{
+    // ---- Arrange ----
+    // The scan command rejects gr_timeline, but scanToJSON is public API.
+    // Before #119 this branch emitted INVALID JSON ("result": \n      }):
+    // the old dropLastCharacters(2) truncated the opening brace. The
+    // refactor's endsWith guard fixed it — this golden locks the fixed bytes
+    // so the change is not silent (axis-1 review, undeclared change).
+    const auto ctx = makeGoldenContext();
+
+    // ---- Act ----
+    const auto json = Export::scanToJSON (makeScanResult(),
+                                          MeasurementSession::Type::grTimeline, ctx);
+
+    // ---- Assert ----
+    REQUIRE (json == juce::String (kGoldenScanGrEmpty));
+    REQUIRE (! juce::JSON::parse (json).isUndefined());   // must stay valid JSON
+}
+
+TEST_CASE ("golden: scanToJSON stereoWidth defensive branch is byte-identical",
+           "[export][golden][scan][defensive]")
+{
+    // ---- Arrange ----
+    // Same story as the grTimeline branch above (issue #119).
+    const auto ctx = makeGoldenContext();
+
+    // ---- Act ----
+    const auto json = Export::scanToJSON (makeScanResult(),
+                                          MeasurementSession::Type::stereoWidth, ctx);
+
+    // ---- Assert ----
+    REQUIRE (json == juce::String (kGoldenScanStereoEmpty));
+    REQUIRE (! juce::JSON::parse (json).isUndefined());
 }
