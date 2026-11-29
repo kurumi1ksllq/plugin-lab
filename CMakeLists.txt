@@ -31,6 +31,8 @@ juce_generate_juce_header(PluginLab)
 # ── Source files ────────────────────────────────────────────────────────────
 target_sources(PluginLab PRIVATE
     source/Main.cpp
+    source/ui/MainComponentRenderers.cpp
+    source/ui/MainComponentScanLoad.cpp
     source/host/PluginManager.cpp
     source/host/EditorCrashGuard.cpp
     source/host/ChildProcessCoordinator.cpp

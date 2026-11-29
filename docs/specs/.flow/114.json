@@ -1,0 +1,77 @@
+{
+  "issue": 114,
+  "grade": "standard",
+  "stage": "review",
+  "updatedAt": "2026-11-29T17:55:39.681Z",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "issue 开票 + 分支",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "抽 MainComponent.h 声明头 + 2 个实现 TU",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "本地 GCC 编译三 TU(未链接,链接由 CI 覆盖)",
+      "state": "done"
+    },
+    {
+      "id": 4,
+      "title": "PR + CI + 双轴 review",
+      "state": "done"
+    },
+    {
+      "id": 5,
+      "title": "CI 自修 1:ScanLoad TU 补 windows.h 守卫(SetThreadPriority)",
+      "state": "done"
+    }
+  ],
+  "ci": {
+    "run": 1,
+    "max": 2,
+    "status": "red"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  },
+  "changes": [
+    {
+      "at": "split-shape",
+      "what": "原方案「渲染器状态经参数传入」改为「类声明抽头文件 + 成员函数类外定义」",
+      "why": "渲染器读 4 个 plot + statusLabel + measurementResult 等成员,参数化要新增 refs struct 并改 6 个调用点;抽头文件后成员访问权、签名、调用点全不变,是更小的 diff。"
+    },
+    {
+      "at": "listbox-step-dropped",
+      "what": "原方案步骤 2「列表 UI 抽 ListBoxModel 小类」本票未做,三个回调仍留 Main.cpp",
+      "why": "抽小类要新增委托层并改 ListBox 构造与全部调用点,diff 反而变大;本票目标是缩小 god file 体积而非重划职责边界,故裁剪。如需覆盖该步请另开票(建议与 gui-tests 一起做)。"
+    },
+    {
+      "at": "header-location",
+      "what": "声明头放在 source/MainComponent.h(与 Main.cpp 同层),不放 source/ui/",
+      "why": "双轴 review 轴1 P2-4 指出:放 ui/ 会让 ui 从叶子模块变成 host/ipc/capture/scan/analysis 的依赖扇入点,破坏 source/AGENTS.md 的「依赖单向」约定。与 Main.cpp 同层则依赖关系不变。"
+    },
+    {
+      "at": "renderer-bucket-scope",
+      "what": "MainComponentRenderers.cpp 装的 10 个成员里有 4 个非 const、有状态写(renderScanResult/clearMeasurementDisplay/updateLiveGR/updateGRPlotVisibility)",
+      "why": "原方案步骤 1 描述为「全 const、纯读状态」,实际边界比描述宽。这 4 个属测量/扫描结果的 UI 呈现,与其余渲染器同一调用族(handleAsyncUpdate 分派),留在同 TU 更内聚;文件名指「渲染」而非「只读」。轴1 P3-6 建议记录,已记。"
+    },
+    {
+      "at": "shared-helpers",
+      "what": "Main.cpp 内的 file-static 辅助(locateChildHostExe 等)不随渲染器/scan 移动",
+      "why": "只被留在 Main.cpp 的 ctor/装载路径使用;渲染器与 scan TU 不需要,保持原位即最小改动。"
+    },
+    {
+      "at": "review-followup",
+      "what": "ADR-0004 行号重锚、source/AGENTS.md 与根 AGENTS.md 结构/计数同步、source/analysis/AGENTS.md:32 引用改指 ScanLoad TU",
+      "why": "双轴 review 一致指出:拆分令 ADR 的 file:line 证据与模块文档指向旧战场,而线程铁律是本票冻结线,证据面必须随迁。"
+    }
+  ]
+}
