@@ -8,7 +8,7 @@
 
 跨模块的线程身份约定（prepareToPlay/processBlock 在哪个线程跑、编辑器在哪个线程建、
 长命令体在哪个线程执行）目前只靠散落在各文件里的注释维持（SweepRunner.cpp:40-44、
-CommandParser.cpp:1968-1973、CommandParser.h:174-179、PluginManager.cpp:523-525）。
+source/ipc/CommandParser.cpp:55-71、CommandParser.h:174-179、PluginManager.cpp:523-525）。
 注释各自只描述局部，没有一处回答"完整契约是什么、谁保证、在哪失效"。本 ADR 把
 不变量逐条收拢成单一契约文档，每条给出证据 file:line、保证机制与失效后果。
 
@@ -46,16 +46,16 @@ CommandParser.cpp:1968-1973、CommandParser.h:174-179、PluginManager.cpp:523-52
 ### I-2 长命令体（measure/scan/dataset/playTimeline）必须在消息线程执行
 
 - **入口**: CommandParser::dispatchToMessageThread
-  （source/ipc/CommandParser.cpp:1966-1982，声明 source/ipc/CommandParser.h:179）
+  （source/ipc/CommandParser.cpp:55-71，声明 source/ipc/CommandParser.h:181）
 - **要求**: 四类长命令的 body 里所有插件调用走消息线程。
 - **谁保证**: dispatchToMessageThread 是唯一分发点（#42 重构把四处文本相同的
-  WaitableEvent 块收拢）：已在消息线程 → 同步执行（CommandParser.cpp:1974-1975）；
-  否则 callAsync + WaitableEvent 把 body 抬到消息线程（:1977-1980）。
-  四个调用点：measure CommandParser.cpp:1016、scan :1175、dataset :1643、
-  playTimeline :1953。ScanEngine 亦感知此契约：仅在消息线程上让步消息循环
+  WaitableEvent 块收拢）：已在消息线程 → 同步执行（CommandParser.cpp:63-64）；
+  否则 callAsync + WaitableEvent 把 body 抬到消息线程（CommandParser.cpp:64-70）。
+  四个调用点：measure CommandParserMeasurement.cpp:319、scan CommandParserScan.cpp:155、dataset CommandParserDatasetExport.cpp:485、
+  playTimeline CommandParserTimeline.cpp:201。ScanEngine 亦感知此契约：仅在消息线程上让步消息循环
   （source/scan/ScanEngine.cpp:113-114）。
 - **在哪失效**: 新增长命令若手写 WaitableEvent + callAsync（绕过 helper），
-  守卫失效——helper 注释（CommandParser.cpp:1968-1973）+ 本条约束新代码必须复用
+  守卫失效——helper 注释（CommandParser.cpp:55-71）+ 本条约束新代码必须复用
   dispatchToMessageThread。同步快路径依赖调用方真实处于消息线程，无断言兜底。
 - **违反后果**: 与 I-1 叠加——processBlock 落在管道线程；或若在消息线程直接
   done.wait() 则死锁（消息线程等自己）。
@@ -68,7 +68,7 @@ CommandParser.cpp:1968-1973、CommandParser.h:174-179、PluginManager.cpp:523-52
 - **谁保证**: ①PluginEditorWindow 构造/析构内 jassert 守卫（仅调试期生效）；
   ②EditorCrashGuard（source/host/EditorCrashGuard.*）为 /EHa TU，崩溃保护但不负责
   线程检查；③上层入口（GUI 按钮、IPC loadPlugin 回调经 callAsync，见
-  source/ipc/CommandParser.cpp:503、:594）均在消息线程触发。
+  source/ipc/CommandParserControl.cpp:202、:267）均在消息线程触发。
 - **在哪失效**: jassert 在 release 构建被剥除（PluginLab target 设
   JUCE_DISABLE_ASSERTIONS=1，AGENTS.md NOTES），且仅 PluginEditorWindow 一处——
   绕过该窗口直接 createEditorSafe（source/host/PluginManager.cpp:530-533）无守卫。
@@ -106,7 +106,7 @@ CommandParser.cpp:1968-1973、CommandParser.h:174-179、PluginManager.cpp:523-52
 | 不变量 | 运行时守卫 | 静态/文档守卫 |
 |--------|------------|---------------|
 | I-1 | 无 | 本 ADR + SweepRunner.cpp:40-44 注释 + PluginManager.cpp:523-525 |
-| I-2 | isThisTheMessageThread 分支（CommandParser.cpp:1974） | helper 收拢（#42）+ 本 ADR |
+| I-2 | isThisTheMessageThread 分支（CommandParser.cpp:63） | helper 收拢（#42）+ 本 ADR |
 | I-3 | jassert（PluginEditorWindow.cpp:16,69；release 被剥除） | 本 ADR + AGENTS.md 铁律 |
 | I-4 | 无（析构序列人工保证） | AGENTS.md 铁律 + 本 ADR |
 | I-5 | coordinator 拒绝 onCrash 内 restart | ChildMeasureOrchestrator.h:47-51 + 本 ADR |

@@ -67,6 +67,11 @@ target_sources(PluginLab PRIVATE
     source/analysis/StereoAnalysis.cpp
     source/ipc/PipeServer.cpp
     source/ipc/CommandParser.cpp
+    source/ipc/CommandParserControl.cpp
+    source/ipc/CommandParserMeasurement.cpp
+    source/ipc/CommandParserScan.cpp
+    source/ipc/CommandParserDatasetExport.cpp
+    source/ipc/CommandParserTimeline.cpp
     source/ui/PlotWidget.cpp
     source/ui/PluginEditorWindow.cpp
 )

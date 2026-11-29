@@ -1068,3 +1068,45 @@ TEST_CASE ("CommandParser: whitelisted plugin gr_timeline with signal source is 
     // ---- Cleanup ----
     juce::File (exportPath).deleteFile();
 }
+
+//==============================================================================
+// Router completeness (issue #115): the thin router in CommandParser.cpp must
+// dispatch every Protocol::Command constant to a family handler. A command that
+// falls through returns {"ok":false,"error":"unknown cmd"} — the split moved
+// the 14-way mapping across six TUs, so this table is the only thing that goes
+// red when a guard is dropped. Each request is deliberately minimal: handlers
+// reject it for want of a plugin/session ("no plugin manager" etc.), which is
+// still proof that the router reached a handler.
+TEST_CASE ("protocol commands never fall through the router", "[ipc][routing]")
+{
+    const juce::StringArray protocolCommands
+    {
+        Protocol::Command::loadPlugin,
+        Protocol::Command::setParam,
+        Protocol::Command::getParams,
+        Protocol::Command::measure,
+        Protocol::Command::scan,
+        Protocol::Command::stop,
+        Protocol::Command::exportCmd,
+        Protocol::Command::exportWav,
+        Protocol::Command::getScanStatus,
+        Protocol::Command::blacklistPlugin,
+        Protocol::Command::dataset,
+        Protocol::Command::recordTimeline,
+        Protocol::Command::stopTimeline,
+        Protocol::Command::playTimeline
+    };
+
+    CommandParser parser;
+
+    for (const auto& cmd : protocolCommands)
+    {
+        INFO ("cmd: " << cmd);
+
+        const auto request = R"({"cmd":")" + cmd + R"("})";
+        const auto response = parser.handleCommand (request);
+
+        REQUIRE (response.contains (R"("ok")"));
+        REQUIRE_FALSE (response.contains ("unknown cmd"));
+    }
+}

@@ -61,11 +61,27 @@
 - `MeasurementResults`：按类型恰有一个 Result 字段填充（freq/harmonic/compression/gr/tau）；非信号源只带原始捕获元数据（source/rawSamples/rawSampleRate），grTimeline 例外（分析 dry/wet）
 - 已抽辅助：`parseSource` / `configureSessionSource` / `resolveExportPath` / `buildExportContext`（measure/scan 共用）；`runAndAnalyze` / `exportResultsToJSON`（自 measure case 提取，measure/dataset 共用）——勿重复实现
 
+## FILE LAYOUT（issue #115 拆分后）
+
+`handleCommand` 只是薄路由；family handler 各自独立 TU，共享 helper 在头文件里：
+
+| 文件 | 职责 |
+|---|---|
+| `CommandParser.cpp` | `handleCommand` 路由 + `dispatchToMessageThread`（长命令阻塞派发） |
+| `CommandParserShared.h` | 共享 helper（源解析/会话配置/导出上下文/结果序列化等），匿名 namespace + `inline`（内部链接、跨 TU 可用） |
+| `CommandParserControl.cpp` | getScanStatus / blacklistPlugin / loadPlugin / setParam / getParams / stop |
+| `CommandParserMeasurement.cpp` | measure |
+| `CommandParserScan.cpp` | scan |
+| `CommandParserDatasetExport.cpp` | dataset / exportWav / exportData |
+| `CommandParserTimeline.cpp` | recordTimeline / stopTimeline / playTimeline |
+
+新 family 的 handler 落 **新 TU**，须同时加进根 `CMakeLists.txt` 与 `tests/CMakeLists.txt` 的 target_sources（双编译）。
+
 ## ADDING A COMMAND
 
 新增命令必须四件套（缺一不可）：
 
 1. `Protocol.h` 加常量
-2. `CommandParser::handleCommand` 加 case
-3. `tests/CommandParserStubs.cpp` 加 stub + `tests/CommandParserTests.cpp` 加用例
+2. `CommandParser.cpp` 的 router guard 列表加上命令串 **+ 对应 family TU 里实现处理逻辑**（只在 router 加串不产生任何处理，命令会静默返回 `"unknown cmd"`；新 family 还需新 TU + 两处 CMake）
+3. `tests/CommandParserStubs.cpp` 加 stub + `tests/CommandParserTests.cpp` 加用例（router 完整性由 `CommandParserRoutingTests` 的 `protocol commands never fall through` 表驱动用例兜底）
 4. 新导出走 `SPEC.md` 补 schema
