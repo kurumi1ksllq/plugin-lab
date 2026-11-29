@@ -1,5 +1,13 @@
 #include "../MainComponent.h"
 
+#ifdef JUCE_WINDOWS
+// SetThreadPriority/GetCurrentThread for the scan/load worker priority drop
+// (plan step 6). Main.cpp gets these transitively from its crash-handler
+// block; this TU is compiled separately now, so it needs its own include
+// (issue #114).
+#include <windows.h>
+#endif
+
 //==============================================================================
 // Plugin scan / load thread lifecycle, split out of Main.cpp (issue #114).
 // Each function is a MainContentComponent member defined out-of-line; the

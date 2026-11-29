@@ -2,7 +2,7 @@
   "issue": 114,
   "grade": "standard",
   "stage": "review",
-  "updatedAt": "2026-11-29T17:16:25.077Z",
+  "updatedAt": "2026-11-29T17:55:39.681Z",
   "tickets": [
     {
       "id": 1,
@@ -23,12 +23,17 @@
       "id": 4,
       "title": "PR + CI + 双轴 review",
       "state": "done"
+    },
+    {
+      "id": 5,
+      "title": "CI 自修 1:ScanLoad TU 补 windows.h 守卫(SetThreadPriority)",
+      "state": "done"
     }
   ],
   "ci": {
-    "run": 0,
+    "run": 1,
     "max": 2,
-    "status": "unknown"
+    "status": "red"
   },
   "review": {
     "state": "running",
