@@ -29,7 +29,7 @@
 
 ## EXPORT LAYER
 
-- 手写 JSON：raw string literal + escapeJsonString；juce::JSON::toString 在导出层已弃用（引号转义 bug，pluginName.quoted() 不转内部引号，Oracle P0-4）。弃用范围仅限导出层——IPC 命令拼装路径仍用它且有理由（Main.cpp:1674：paramId 来自插件须 JSON 转义，`String::quoted()` 只包引号、遇内嵌引号/反斜杠会断，故用 `JSON::toString`）。
+- 手写 JSON：raw string literal + escapeJsonString；juce::JSON::toString 在导出层已弃用（引号转义 bug，pluginName.quoted() 不转内部引号，Oracle P0-4）。弃用范围仅限导出层——IPC 命令拼装路径仍用它且有理由（source/ui/MainComponentScanLoad.cpp:323：paramId 来自插件须 JSON 转义，`String::quoted()` 只包引号、遇内嵌引号/反斜杠会断，故用 `JSON::toString`）。
 - datasetToJSON 聚合 scan 族 / gr_timeline / compression_family 为单个 Dataset 包；appendDatasetScanFamily 辅助函数。
 - 既有导出函数不变，body-equiv 测试锁等价性。
 

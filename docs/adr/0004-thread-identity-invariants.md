@@ -77,12 +77,12 @@ source/ipc/CommandParser.cpp:55-71、CommandParser.h:174-179、PluginManager.cpp
 ### I-4 扫描/加载用专用一次性 std::thread，析构不 join，禁 detach
 
 - **入口**: PluginManager 扫描线程与 loadPlugin 线程（source/host/PluginManager.*，
-  汇编层见 source/Main.cpp:541-557 的 release() 放弃逻辑）
+  汇编层见 source/Main.cpp:559-580 的 release() 放弃逻辑，两个线程各一处：:570 scanThread / :577 loadThread；扫描看门狗超时放弃在 source/ui/MainComponentScanLoad.cpp:32）
 - **要求**: worker 挂死在插件 DLL 内时绝不 join（进程永不退出）；也不允许
   std::thread::detach（放弃句柄、无界泄漏更难审计）。
-- **谁保证**: Main.cpp 析构序列（source/Main.cpp:549-557）：先置 alive 标志 false，
+- **谁保证**: MainContentComponent 析构序列（source/Main.cpp:519-580）：先置 alive 标志 false（:556 scanAlive / :557 loadAlive / :544 childAlive），
   再仅对已 signal completion 的线程 join，否则 release() 放弃；worker 不触碰宿主
-  成员（shared_ptr 状态 + callAsync alive-guard，Main.cpp:455-461 是 child 侧同款）。
+  成员（shared_ptr 状态 + callAsync alive-guard，source/Main.cpp:462-470 是 child 侧同款（alive-guard :464））。
 - **在哪失效**: 新增后台 worker 若照搬 join-无条件模式（不看 completion 标志），
   插件挂死时进程退出被永久阻塞。**契约靠 AGENTS.md 铁律 + 本条，无编译期守卫**。
 - **违反后果**: 进程退出挂死（join 卡在 DllMain 死锁）或无界线程泄漏（detach）。
@@ -95,8 +95,8 @@ source/ipc/CommandParser.cpp:55-71、CommandParser.h:174-179、PluginManager.cpp
   回调内禁止 restart()/join reader 线程。
 - **谁保证**: ①orchestrator 头注释明示契约（ChildMeasureOrchestrator.h:47-51）；
   ②onCrash 回调体只做黑名单写（mutex 保护）+ callAsync 状态更新
-  （source/Main.cpp:432-462，alive-guard :455-461），restart 由 run() 从消息线程发起；
-  ③coordinator 设计上拒绝从 onCrash 内 restart（Main.cpp:429-431 注释）。
+  （source/Main.cpp:437-475，alive-guard :464），restart 由 run() 从消息线程发起；
+  ③coordinator 设计上拒绝从 onCrash 内 restart（source/Main.cpp:436-438 注释）。
 - **在哪失效**: onCrash 回调内若直接 join reader 线程或 restart → 自我等待死锁。
   守卫是 coordinator 的运行时拒绝 + 代码审读，无编译期保证。
 - **违反后果**: reader 线程 join 自己 → 死锁或 std::system_error；子进程编排失效。

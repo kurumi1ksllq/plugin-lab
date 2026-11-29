@@ -10,8 +10,9 @@ VST3 插件黑盒测量实验室（Windows 桌面 GUI，C++20 + JUCE 9 + CMake +
 
 ```
 PluginLab/
-├── source/            # 全部生产代码（77 文件，9 模块，含块 D 新增 child/）——见 source/AGENTS.md
-│   ├── Main.cpp       # 入口 + 装配中枢（2343 行 god file，2026-09-12 实测）
+├── source/            # 全部生产代码（90 文件，9 模块，含块 D 新增 child/）——见 source/AGENTS.md
+│   ├── Main.cpp       # 入口 + 装配 + 组件实现（1359 行；#114 拆分后）
+│   ├── MainComponent.h # MainContentComponent 类声明（#114；与 Main.cpp 同层，ui/ 保持叶子）
 │   ├── host/          # VST3 扫描/加载（/EHa 崩溃保护 + 黑名单）+ 子进程编排（ChildProcessCoordinator/ChildMeasureOrchestrator，块 D）
 │   ├── child/         # 子进程可执行 PluginHostChild（VST3 加载 + 测量，stdin/stdout JSON 协议）
 │   ├── signal/        # 信号生成器接口 + 8 生成器
@@ -19,7 +20,7 @@ PluginLab/
 │   ├── scan/          # 参数扫描引擎 ScanEngine
 │   ├── analysis/      # 6 分析器 + Export JSON 层
 │   ├── ipc/           # Named Pipe 服务器 + 命令解析
-│   ├── ui/            # PlotWidget + PluginEditorWindow
+│   ├── ui/            # PlotWidget + PluginEditorWindow + MainComponent 两个实现 TU（#114；类声明在 source/MainComponent.h）
 │   └── utils/         # FftHelper / MathUtils / CrashLog
 ├── tests/             # Catch2 单元测试(328/328 生效，计数以 tests/AGENTS.md 为准)——见 tests/AGENTS.md
 ├── tools/             # VST3Scanner(构建可选：-DBUILD_VST3SCANNER=ON，默认关闭) + CMakeLists + PS/Python 工具脚本
@@ -59,7 +60,7 @@ PluginLab/
 
 | 符号                                            | 类型         | 位置               | 角色                                                                 |
 | ----------------------------------------------- | ------------ | ------------------ | -------------------------------------------------------------------- |
-| `PluginLabApplication` / `MainContentComponent` | class        | `source/Main.cpp`  | 入口；装配 PluginManager/Session/CommandParser/PipeServer/专用线程  |
+| `PluginLabApplication` / `MainContentComponent` | class | `source/Main.cpp`、`source/MainComponent.h` | 入口与装配；类声明在 MainComponent.h，渲染器/扫描装载实现在 ui/MainComponent*.cpp（#114） |
 | `PluginManager`                                 | class        | `source/host/`     | VST3 扫描（专用一次性线程）+ loadPlugin + createEditorSafe（/EHa）  |
 | `CommandParser::handleCommand`                  | method       | `source/ipc/`      | 命令唯一入口（GUI 与 IPC 双路径汇聚）                                |
 | `PipeServer`                                    | class        | `source/ipc/`      | `\\.\pipe\PluginLab`，后台线程，JSON 行协议                          |
