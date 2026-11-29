@@ -33,6 +33,9 @@ target_sources(unit_tests PRIVATE
     ../source/analysis/StereoAnalysis.cpp
     ../source/utils/FftHelper.cpp ../source/utils/MathUtils.cpp
     ../source/ipc/CommandParser.cpp
+    ../source/ipc/CommandParserControl.cpp ../source/ipc/CommandParserMeasurement.cpp
+    ../source/ipc/CommandParserScan.cpp ../source/ipc/CommandParserDatasetExport.cpp
+    ../source/ipc/CommandParserTimeline.cpp
     ../source/ipc/PipeServer.cpp
     ../source/host/PluginManager.cpp
     ../source/host/EditorCrashGuard.cpp

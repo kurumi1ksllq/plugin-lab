@@ -1,0 +1,40 @@
+{
+  "issue": 115,
+  "grade": "standard",
+  "stage": "dev",
+  "updatedAt": "2026-11-29T05:04:02.026Z",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "issue 开票 + 分支",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "family 拆 TU(方案 A)+ CMake 双编译",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "本地编译验证(6 TU × 2 target 零新增警告)",
+      "state": "done"
+    },
+    {
+      "id": 4,
+      "title": "PR + CI + 双轴 review",
+      "state": "todo"
+    }
+  ],
+  "ci": {
+    "run": 0,
+    "max": 2,
+    "status": "unknown"
+  },
+  "review": {
+    "state": "not-started",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}
