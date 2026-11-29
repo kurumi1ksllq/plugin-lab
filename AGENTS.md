@@ -90,7 +90,7 @@ ctest --test-dir build -C Release --timeout 180
 ## WORKFLOW（GitHub 标准化开发流程）
 
 - **永远不在 main 上开发**：main 有分支保护（服务端强制）——直接 push 被拒，一切变更走 PR
-- 分支命名：`feat/*`、`fix/*`、`chore/*`、`docs/*`（如 `feat/ipc-export-wav`）；本地旧分支 `feat/phase1-*`、`feat/phase2-*` 为历史遗留
+- 分支命名：`feat/*`、`fix/*`、`chore/*`、`docs/*`、`refactor/*`（如 `feat/ipc-export-wav`；`refactor/*` 为结构整理票惯例，见 #116/#117/#119）；本地旧分支 `feat/phase1-*`、`feat/phase2-*` 为历史遗留
 - 流程：`git checkout -b feat/xxx` → 提交（Conventional Commits）→ `git push -u origin feat/xxx` → `gh pr create` → CI 绿 → 合并（squash，合后自动删分支）
 - CI 门禁：required status check `build-and-test`（`ctest` 连跑 2 次，/W4 /WX 零警告）
 - 合并策略：仅 squash + 线性历史；禁 force push / 禁删保护分支

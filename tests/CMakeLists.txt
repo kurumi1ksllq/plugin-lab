@@ -40,6 +40,7 @@ target_sources(unit_tests PRIVATE
     ../source/host/ChildMeasureOrchestrator.cpp
     CommandParserStubs.cpp
     TestPlugin.h TestPluginTests.cpp TestCompressorPlugin.h TestCompressorPluginTests.cpp TestSaturatorPlugin.h ToneBurstTests.cpp SweepRunnerTests.cpp CaptureBufferTests.cpp FreqResponseTests.cpp ExportTests.cpp
+    ExportGoldenTests.cpp
     TestStereoPlugin.h StereoAnalysisTests.cpp
     CommandParserTests.cpp PipeServerTests.cpp
     CommandParserConcurrencyTests.cpp

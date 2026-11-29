@@ -1,0 +1,40 @@
+{
+  "issue": 119,
+  "grade": "standard",
+  "stage": "ci",
+  "updatedAt": "2026-11-29T11:00:00+08:00",
+  "tickets": [
+    {
+      "id": 1,
+      "title": "字节 golden 测试（锁当前输出）",
+      "state": "done"
+    },
+    {
+      "id": 2,
+      "title": "dropLastCharacters → 分隔符辅助（15 处）",
+      "state": "done"
+    },
+    {
+      "id": 3,
+      "title": "scan family 同构收敛",
+      "state": "done"
+    },
+    {
+      "id": 4,
+      "title": "PR + CI + 双轴 review",
+      "state": "red"
+    }
+  ],
+  "ci": {
+    "run": 2,
+    "max": 2,
+    "status": "unknown"
+  },
+  "review": {
+    "state": "running",
+    "axes": 2
+  },
+  "merge": {
+    "authorized": false
+  }
+}

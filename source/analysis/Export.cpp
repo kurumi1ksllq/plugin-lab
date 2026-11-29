@@ -33,6 +33,18 @@ static juce::String escapeJsonString (const juce::String& s)
     return out;
 }
 
+/** Every member-append helper above ends with a trailing ",\n" so the next
+ *  member can follow unconditionally; the caller drops it before closing the
+ *  object. That convention (and the magic 2) lives here and nowhere else —
+ *  #119 collapsed 15 hand-written dropLastCharacters(2) call sites into this
+ *  one. If the append helpers ever stop emitting trailing separators, this
+ *  helper becomes a no-op guard rather than silently corrupting the JSON. */
+static void dropTrailingSeparator (juce::String& json)
+{
+    if (json.endsWith (",\n"))
+        json = json.dropLastCharacters (2);
+}
+
 /** Append the "source": {...} metadata block (with a trailing comma so more
  *  members can follow). Only non-default fields are emitted. */
 static void appendSourceBlock (juce::String& json, const Export::Context& ctx,
@@ -121,7 +133,7 @@ juce::String freqResponseToJSON (const FreqResponse::Result& result,
     appendFreqArrays (json, result, "  ");
 
     // Remove trailing comma of the last array, then close the object.
-    json = json.dropLastCharacters (2);  // remove ",\n"
+    dropTrailingSeparator (json);
     json += "\n";
     json += "}\n";
     return json;
@@ -304,7 +316,7 @@ juce::String compressionFamilyToJSON (const CompressionFamily::FamilyResult& res
     json += "  \"type\": \"compression_family\",\n";
     json += "  \"context\": {\n";
     appendContextFields (json, context, "    ");
-    json = json.dropLastCharacters (2);  // remove trailing ",\n" after source
+    dropTrailingSeparator (json);
     json += "\n";
     json += "  },\n";
 
@@ -335,7 +347,7 @@ juce::String harmonicFamilyToJSON (const HarmonicFamily::FamilyResult& result,
     json += "  \"type\": \"nonlinear_family\",\n";
     json += "  \"context\": {\n";
     appendContextFields (json, context, "    ");
-    json = json.dropLastCharacters (2);  // remove trailing ",\n" after source
+    dropTrailingSeparator (json);
     json += "\n";
     json += "  },\n";
 
@@ -418,11 +430,11 @@ juce::String stereoWidthToJSON (const StereoAnalysis::Result& result,
     json += "  \"type\": \"stereo_width\",\n";
     json += "  \"context\": {\n";
     appendContextFields (json, context, "    ");
-    json = json.dropLastCharacters (2);  // remove trailing ",\n" after source
+    dropTrailingSeparator (json);
     json += "\n";
     json += "  },\n";
     appendStereoArrays (json, result, "  ");
-    json = json.dropLastCharacters (2);  // remove trailing ",\n" after width_db
+    dropTrailingSeparator (json);
     json += "\n";
     json += "}\n";
     return json;
@@ -437,7 +449,7 @@ juce::String grTimelineToJSON (const GainReduction::Result& gr,
     json += "  \"type\": \"gr_timeline\",\n";
     json += "  \"context\": {\n";
     appendContextFields (json, context, "    ");
-    json = json.dropLastCharacters (2);  // remove trailing ",\n" after source
+    dropTrailingSeparator (json);
     json += "\n";
     json += "  },\n";
     appendGRBody (json, gr, "  ", true);
@@ -446,92 +458,40 @@ juce::String grTimelineToJSON (const GainReduction::Result& gr,
     return json;
 }
 
-juce::String scanToJSON (const ScanEngine::ScanResult& scan,
-                         MeasurementSession::Type type,
-                         const Export::Context& context)
+/** Append the scan parameter metadata block body (param_id / param_name /
+ *  values / param_texts) at the given indent. Ends with a trailing "," when
+ *  trailingComma is set, so a following member can be appended
+ *  unconditionally. Shared by scanToJSON (top-level "scan" object) and
+ *  datasetToJSON (its "scan" block) — #119 collapsed the two copies. */
+static void appendScanParams (juce::String& json, const ScanEngine::ScanResult& scan,
+                              const juce::String& indent, bool trailingComma)
 {
-    juce::String json;
-    json += "{\n";
-    json += "  \"type\": \"scan\",\n";
-    json += "  \"context\": {\n";
-    appendContextFields (json, context, "    ");
-    json = json.dropLastCharacters (2);  // remove trailing ",\n" after source
-    json += "\n";
-    json += "  },\n";
-
-    json += "  \"scan\": {\n";
-    json += "    \"param_id\": \"" + escapeJsonString (scan.paramId) + "\",\n";
-    json += "    \"param_name\": \"" + escapeJsonString (scan.paramName) + "\",\n";
-    json += "    \"values\": [";
+    json += indent + "\"param_id\": \"" + escapeJsonString (scan.paramId) + "\",\n";
+    json += indent + "\"param_name\": \"" + escapeJsonString (scan.paramName) + "\",\n";
+    json += indent + "\"values\": [";
     for (size_t i = 0; i < scan.values.size(); ++i)
     {
         if (i > 0) json += ", ";
         json += fmtDouble (scan.values[i], 6);
     }
     json += "],\n";
-    json += "    \"param_texts\": [";
+    json += indent + "\"param_texts\": [";
     for (size_t i = 0; i < scan.family.size(); ++i)
     {
         if (i > 0) json += ", ";
         json += "\"" + escapeJsonString (scan.family[i].paramValueText) + "\"";
     }
-    json += "]\n";
-    json += "  },\n";
-
-    json += "  \"family\": [\n";
-    for (size_t i = 0; i < scan.family.size(); ++i)
-    {
-        const auto& entry = scan.family[i];
-        json += "    {\n";
-        json += "      \"param_value_normalized\": " + fmtDouble (entry.paramValue, 6) + ",\n";
-        json += "      \"param_value_text\": \"" + escapeJsonString (entry.paramValueText) + "\",\n";
-        json += "      \"latency_samples\": " + juce::String (entry.latencySamples) + ",\n";
-        json += "      \"result\": {\n";
-
-        switch (type)
-        {
-            case MeasurementSession::Type::frequencyResponse:
-                appendFreqArrays (json, entry.freq, "        ");
-                break;
-            case MeasurementSession::Type::harmonicAnalysis:
-                appendHarmonicTones (json, entry.harmonic, "        ", true);
-                break;
-            case MeasurementSession::Type::compressionCurve:
-                appendCompressionBody (json, entry.compression, "        ", true);
-                break;
-
-            // Scans never produce a GR timeline (the scan command rejects
-            // gr_timeline) — defensive case to keep the enum switch exhaustive.
-            case MeasurementSession::Type::grTimeline:
-                break;
-
-            // Scans never produce stereo_width either (the scan command
-            // rejects it) — same defensive case, keeps /W4 C4062 quiet.
-            case MeasurementSession::Type::stereoWidth:
-                break;
-        }
-
-        json = json.dropLastCharacters (2);  // remove trailing ",\n"
-        json += "\n";
-        json += "      }\n";
-        json += "    }";
-        if (i < scan.family.size() - 1) json += ",";
-        json += "\n";
-    }
-    json += "  ]\n";
-    json += "}\n";
-    return json;
+    json += "]";
+    json += trailingComma ? ",\n" : "\n";
 }
 
-/** Append the scan-family array body ("family": [...]) inside a dataset
- *  "scan" block. Each entry carries the per-round analysis result selected by
- *  type — the same layout scanToJSON emits for its top-level family (the
- *  serialization is reused so the bodies stay data-equivalent). Ends with a
- *  trailing ",\n" so the caller can drop it or continue with more members. */
-static void appendDatasetScanFamily (juce::String& json,
-                                     const ScanEngine::ScanResult& scan,
-                                     MeasurementSession::Type type,
-                                     const juce::String& indent)
+/** Append the scan-family array ("family": [...]) at the given indent: one
+ *  entry per parameter round carrying the analysis result selected by type.
+ *  Ends with a trailing "," when trailingComma is set. Shared by scanToJSON
+ *  and datasetToJSON so the per-entry layout cannot drift (#119). */
+static void appendScanFamily (juce::String& json, const ScanEngine::ScanResult& scan,
+                              MeasurementSession::Type type,
+                              const juce::String& indent, bool trailingComma)
 {
     json += indent + "\"family\": [\n";
     for (size_t i = 0; i < scan.family.size(); ++i)
@@ -566,14 +526,37 @@ static void appendDatasetScanFamily (juce::String& json,
                 break;
         }
 
-        json = json.dropLastCharacters (2);  // remove trailing ",\n"
+        dropTrailingSeparator (json);
         json += "\n";
         json += indent + "    }\n";
         json += indent + "  }";
         if (i < scan.family.size() - 1) json += ",";
         json += "\n";
     }
-    json += indent + "],\n";
+    json += indent + "]";
+    json += trailingComma ? ",\n" : "\n";
+}
+
+juce::String scanToJSON (const ScanEngine::ScanResult& scan,
+                         MeasurementSession::Type type,
+                         const Export::Context& context)
+{
+    juce::String json;
+    json += "{\n";
+    json += "  \"type\": \"scan\",\n";
+    json += "  \"context\": {\n";
+    appendContextFields (json, context, "    ");
+    dropTrailingSeparator (json);
+    json += "\n";
+    json += "  },\n";
+
+    json += "  \"scan\": {\n";
+    appendScanParams (json, scan, "    ", false);
+    json += "  },\n";
+
+    appendScanFamily (json, scan, type, "  ", false);
+    json += "}\n";
+    return json;
 }
 
 juce::String datasetToJSON (const Dataset& dataset, const Export::Context& context)
@@ -583,7 +566,7 @@ juce::String datasetToJSON (const Dataset& dataset, const Export::Context& conte
     json += "  \"type\": \"dataset\",\n";
     json += "  \"context\": {\n";
     appendContextFields (json, context, "    ");
-    json = json.dropLastCharacters (2);  // remove trailing ",\n" after source
+    dropTrailingSeparator (json);
     json += "\n";
     json += "  },\n";
 
@@ -594,25 +577,8 @@ juce::String datasetToJSON (const Dataset& dataset, const Export::Context& conte
     {
         const auto& scan = *dataset.scan;
         json += "  \"scan\": {\n";
-        json += "    \"param_id\": \"" + escapeJsonString (scan.paramId) + "\",\n";
-        json += "    \"param_name\": \"" + escapeJsonString (scan.paramName) + "\",\n";
-        json += "    \"values\": [";
-        for (size_t i = 0; i < scan.values.size(); ++i)
-        {
-            if (i > 0) json += ", ";
-            json += fmtDouble (scan.values[i], 6);
-        }
-        json += "],\n";
-        json += "    \"param_texts\": [";
-        for (size_t i = 0; i < scan.family.size(); ++i)
-        {
-            if (i > 0) json += ", ";
-            json += "\"" + escapeJsonString (scan.family[i].paramValueText) + "\"";
-        }
-        json += "],\n";
-        appendDatasetScanFamily (json, scan, dataset.scanType, "    ");
-        json = json.dropLastCharacters (2);  // remove trailing ",\n" after family
-        json += "\n";
+        appendScanParams (json, scan, "    ", true);
+        appendScanFamily (json, scan, dataset.scanType, "    ", false);
         json += "  },\n";
     }
 
@@ -673,7 +639,7 @@ juce::String datasetToJSON (const Dataset& dataset, const Export::Context& conte
         }
         else
         {
-            json = json.dropLastCharacters (2);  // remove the gr block's trailing ",\n"
+            dropTrailingSeparator (json);
             json += "\n";
         }
 
@@ -684,7 +650,7 @@ juce::String datasetToJSON (const Dataset& dataset, const Export::Context& conte
     {
         json += "  \"frequency_response\": {\n";
         appendFreqArrays (json, *dataset.freq, "    ");
-        json = json.dropLastCharacters (2);  // remove trailing ",\n" after smoothed_1_3
+        dropTrailingSeparator (json);
         json += "\n";
         json += "  },\n";
     }
@@ -707,12 +673,12 @@ juce::String datasetToJSON (const Dataset& dataset, const Export::Context& conte
     {
         json += "  \"stereo_width\": {\n";
         appendStereoArrays (json, *dataset.stereo, "    ");
-        json = json.dropLastCharacters (2);  // remove trailing ",\n" after width_db
+        dropTrailingSeparator (json);
         json += "\n";
         json += "  },\n";
     }
 
-    json = json.dropLastCharacters (2);  // remove trailing ",\n" after the last member
+    dropTrailingSeparator (json);
     json += "\n";
     json += "}\n";
     return json;
