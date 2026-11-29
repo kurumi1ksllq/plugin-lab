@@ -10,7 +10,7 @@ grade: standard（新增 golden 测试文件 + Export.cpp 重构；多文件、�
 ## 边界
 
 - **不改导出字节**：golden 测试是契约，重构后必须逐字节相同（含空格/换行/字段顺序/精度）
-- 不改 `Export.h` 公开接口（22 个函数的签名与语义不变）
+- 不改 `Export.h` 公开接口（14 个公开函数——13 个 `*ToJSON` + `writeToFile`——签名与语义不变）
 - 不动 `body-equiv` 契约（dataset 块 ↔ 独立导出 data-equivalent，现有测试已锁）
 - 不动调用方（CommandParser / Main / tests）
 

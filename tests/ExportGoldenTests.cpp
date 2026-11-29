@@ -11,6 +11,14 @@
  * intentional format change lands, update the literal in the same commit and
  * say why in the commit message.
  *
+ * Covered: every public *ToJSON exporter (10 of them) — freq, scan,
+ * compressionFamily, grTimeline, rawCapture, dataset, harmonic,
+ * compressionCurve, harmonicFamily, stereoWidth.
+ *
+ * Line endings: the literals are raw strings, so this file MUST be checked
+ * out with LF endings (.gitattributes pins `text eol=lf`). With CRLF the
+ * embedded \r\n would never match the exporter's \n and every case fails.
+ *
  * Regenerating: the literals were produced by running the real exporters on
  * these exact fixtures (see the fixture helpers below).
  */
@@ -93,6 +101,59 @@ namespace
         tau.tauReleaseSec = 0.04;
         tau.valid = true;
         return tau;
+    }
+
+    HarmonicAnalysis::Result makeGoldenHarmonicResult()
+    {
+        HarmonicAnalysis::Result hr;
+        hr.sampleRate = 48000.0;
+        hr.tones.push_back ({ 1000.0, -6.0, 0.5,
+                              { { 2, 2000.0, -40.0, 0.1 }, { 3, 3000.0, -50.0, 0.05 } } });
+        return hr;
+    }
+
+    CompressionCurve::Result makeGoldenCompressionCurveResult()
+    {
+        CompressionCurve::Result cr;
+        cr.curve.push_back ({ -60.0, -60.0, 0.0 });
+        cr.curve.push_back ({ -30.0, -24.0, 5.0 });
+        cr.fitted.ratio = 2.0;
+        cr.fitted.thresholdDB = -20.0;
+        cr.fitted.kneeDB = 3.0;
+        return cr;
+    }
+
+    HarmonicFamily::FamilyResult makeGoldenHarmonicFamilyResult()
+    {
+        HarmonicFamily::FamilyResult hf;
+        hf.levelsDB = { -24.0, -6.0 };
+        for (double level : hf.levelsDB)
+        {
+            HarmonicFamily::FamilyEntry e;
+            e.inputLevelDB = level;
+            HarmonicAnalysis::ToneResult tone;
+            tone.fundamentalFreq = 400.0;
+            tone.fundamentalDB = level;
+            tone.thdPercent = (level + 24.0) * 0.5;
+            tone.harmonics = { { 2, 800.0, level - 40.0, 1.0 },
+                               { 3, 1200.0, level - 50.0, 0.3 } };
+            e.tones.push_back (tone);
+            e.valid = true;
+            hf.entries.push_back (e);
+        }
+        return hf;
+    }
+
+    StereoAnalysis::Result makeGoldenStereoResult()
+    {
+        StereoAnalysis::Result sr;
+        sr.sampleRate = 48000.0;
+        sr.valid = true;
+        sr.midResponse = { { 100.0, -1.5, 12.0 }, { 1000.0, 0.25, -3.0 } };
+        sr.sideResponse = { { 100.0, -4.5, 7.0 }, { 1000.0, 3.75, 1.0 } };
+        sr.correlation = { { 100.0, 0.875 }, { 1000.0, 0.5 } };
+        sr.widthDB = { { 100.0, 3.0 }, { 1000.0, -3.5 } };
+        return sr;
     }
 
     Export::Context makeGoldenContext()
@@ -581,6 +642,146 @@ static const char* const kGoldenDataset = R"GOLDEN({
 }
 )GOLDEN";
 
+static const char* const kGoldenHarmonic = R"GOLDEN({
+  "type": "harmonic_analysis",
+  "plugin": "UnitTest",
+  "class_id": "com.example.golden",
+  "latency_samples": 64,
+  "sample_rate": 48000,
+  "measurement": {
+    "sample_rate": 48000,
+    "block_size": 512
+  },
+  "parameter_snapshot": {},
+  "source": {
+    "type": "signal"
+  },
+  "tones": [
+    {
+      "fundamental_hz": 1000.0,
+      "fundamental_db": -6.00,
+      "thd_percent": 0.5000,
+      "harmonics": [
+        {"order": 2, "freq": 2000.0, "mag_db": -40.00, "percent": 0.1000},
+        {"order": 3, "freq": 3000.0, "mag_db": -50.00, "percent": 0.0500}
+      ]
+    }
+  ]
+}
+)GOLDEN";
+
+static const char* const kGoldenCompCurve = R"GOLDEN({
+  "type": "compression_curve",
+  "plugin": "UnitTest",
+  "class_id": "com.example.golden",
+  "latency_samples": 64,
+  "sample_rate": 48000,
+  "measurement": {
+    "sample_rate": 48000,
+    "block_size": 512
+  },
+  "parameter_snapshot": {},
+  "source": {
+    "type": "signal"
+  },
+  "curve": [
+    {"input_db": -60.00, "output_db": -60.00, "gr_db": 0.00},
+    {"input_db": -30.00, "output_db": -24.00, "gr_db": 5.00}
+  ],
+  "fitted": {
+    "ratio": 2.00,
+    "threshold_db": -20.00,
+    "knee_db": 3.00
+  }
+}
+)GOLDEN";
+
+static const char* const kGoldenHarmFam = R"GOLDEN({
+  "type": "nonlinear_family",
+  "context": {
+    "plugin": "UnitTest",
+    "class_id": "com.example.golden",
+    "latency_samples": 64,
+    "sample_rate": 48000,
+    "measurement": {
+      "sample_rate": 48000,
+      "block_size": 512
+    },
+    "parameter_snapshot": {},
+    "source": {
+      "type": "signal"
+    }
+  },
+  "family": [
+    {
+      "input_level_db": -24.00,
+      "valid": true,
+      "tones": [
+        {
+          "fundamental_hz": 400.0,
+          "fundamental_db": -24.00,
+          "thd_percent": 0.0000,
+          "harmonics": [
+            {"order": 2, "freq": 800.0, "mag_db": -64.00, "percent": 1.0000},
+            {"order": 3, "freq": 1200.0, "mag_db": -74.00, "percent": 0.3000}
+          ]
+        }
+      ]
+    },
+    {
+      "input_level_db": -6.00,
+      "valid": true,
+      "tones": [
+        {
+          "fundamental_hz": 400.0,
+          "fundamental_db": -6.00,
+          "thd_percent": 9.0000,
+          "harmonics": [
+            {"order": 2, "freq": 800.0, "mag_db": -46.00, "percent": 1.0000},
+            {"order": 3, "freq": 1200.0, "mag_db": -56.00, "percent": 0.3000}
+          ]
+        }
+      ]
+    }
+  ]
+}
+)GOLDEN";
+
+static const char* const kGoldenStereo = R"GOLDEN({
+  "type": "stereo_width",
+  "context": {
+    "plugin": "UnitTest",
+    "class_id": "com.example.golden",
+    "latency_samples": 64,
+    "sample_rate": 48000,
+    "measurement": {
+      "sample_rate": 48000,
+      "block_size": 512
+    },
+    "parameter_snapshot": {},
+    "source": {
+      "type": "signal"
+    }
+  },
+  "mid_response": [
+    {"f": 100.0, "mag": -1.50, "phase": 12.00},
+    {"f": 1000.0, "mag": 0.25, "phase": -3.00}
+  ],
+  "side_response": [
+    {"f": 100.0, "mag": -4.50, "phase": 7.00},
+    {"f": 1000.0, "mag": 3.75, "phase": 1.00}
+  ],
+  "correlation": [
+    {"f": 100.0, "rho": 0.8750},
+    {"f": 1000.0, "rho": 0.5000}
+  ],
+  "width_db": [
+    {"f": 100.0, "width_db": 3.00},
+    {"f": 1000.0, "width_db": -3.50}
+  ]
+}
+)GOLDEN";
+
 //==============================================================================
 // Byte-golden cases
 //==============================================================================
@@ -668,4 +869,52 @@ TEST_CASE ("golden: datasetToJSON output is byte-identical", "[export][golden][d
 
     // ---- Assert ----
     REQUIRE (json == juce::String (kGoldenDataset));
+}
+
+TEST_CASE ("golden: harmonicAnalysisToJSON output is byte-identical", "[export][golden][harmonic]")
+{
+    // ---- Arrange ----
+    const auto ctx = makeGoldenContext();
+
+    // ---- Act ----
+    const auto json = Export::harmonicAnalysisToJSON (makeGoldenHarmonicResult(), ctx);
+
+    // ---- Assert ----
+    REQUIRE (json == juce::String (kGoldenHarmonic));
+}
+
+TEST_CASE ("golden: compressionCurveToJSON output is byte-identical", "[export][golden][compression-curve]")
+{
+    // ---- Arrange ----
+    const auto ctx = makeGoldenContext();
+
+    // ---- Act ----
+    const auto json = Export::compressionCurveToJSON (makeGoldenCompressionCurveResult(), ctx);
+
+    // ---- Assert ----
+    REQUIRE (json == juce::String (kGoldenCompCurve));
+}
+
+TEST_CASE ("golden: harmonicFamilyToJSON output is byte-identical", "[export][golden][harmonic-family]")
+{
+    // ---- Arrange ----
+    const auto ctx = makeGoldenContext();
+
+    // ---- Act ----
+    const auto json = Export::harmonicFamilyToJSON (makeGoldenHarmonicFamilyResult(), ctx);
+
+    // ---- Assert ----
+    REQUIRE (json == juce::String (kGoldenHarmFam));
+}
+
+TEST_CASE ("golden: stereoWidthToJSON output is byte-identical", "[export][golden][stereo]")
+{
+    // ---- Arrange ----
+    const auto ctx = makeGoldenContext();
+
+    // ---- Act ----
+    const auto json = Export::stereoWidthToJSON (makeGoldenStereoResult(), ctx);
+
+    // ---- Assert ----
+    REQUIRE (json == juce::String (kGoldenStereo));
 }

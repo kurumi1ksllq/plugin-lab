@@ -1,6 +1,10 @@
 # 文本统一 LF 存储（autocrlf 检出 CRLF，Windows 开发）
 * text=auto
 
+# Golden 测试内嵌 raw string 字面量：行尾必须是 LF，否则 Windows
+# autocrlf 检出会把 \r\n 嵌进字面量，与导出器的 \n 逐字节比较必然假红。
+tests/ExportGoldenTests.cpp text eol=lf
+
 # 二进制资源（禁止行尾转换）
 *.wav binary
 *.png binary

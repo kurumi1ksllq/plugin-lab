@@ -1,8 +1,8 @@
 {
   "issue": 119,
   "grade": "standard",
-  "stage": "dev",
-  "updatedAt": "2026-11-29T08:55:00+08:00",
+  "stage": "ci",
+  "updatedAt": "2026-11-29T09:45:00+08:00",
   "tickets": [
     {
       "id": 1,
@@ -22,13 +22,13 @@
     {
       "id": 4,
       "title": "PR + CI + 双轴 review",
-      "state": "todo"
+      "state": "red"
     }
   ],
   "ci": {
-    "run": 0,
+    "run": 2,
     "max": 2,
-    "status": "none"
+    "status": "unknown"
   },
   "review": {
     "state": "not-started",
