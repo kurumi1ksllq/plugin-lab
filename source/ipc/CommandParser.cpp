@@ -424,6 +424,7 @@ juce::String CommandParser::handleCommand (const juce::String& jsonCommand)
     // below mirror the pre-refactor if-chain exactly (each protocol command
     // string is distinct, so dispatch order is irrelevant).
     if (cmd == Protocol::Command::getScanStatus
+        || cmd == Protocol::Command::blacklistPlugin
         || cmd == "loadPlugin"
         || cmd == "setParam"
         || cmd == "getParams"
@@ -479,6 +480,41 @@ juce::String CommandParser::handleControlCommands (const juce::DynamicObject& ob
             + R"(,"blacklisted":)" + juce::String (s.blacklisted)
             + R"(,"hangCount":)" + juce::String (s.hangCount)
             + R"(,"currentFile":")" + escapeJsonString (s.currentFile) + "\"");
+    }
+
+    // --- blacklistPlugin (issue #135, #92 path B): register a plugin path
+    //     into the persistent blacklist and save the cache immediately —
+    //     the same write pair the child onCrash handler uses (Main.cpp).
+    //     Register-only: never unloads/kills an in-host instance. Idempotent
+    //     (KnownPluginList::addToBlacklist semantics). Served on the worker
+    //     like setParam. Note: saveCache() serializes the blacklist without
+    //     knownListGuard (JUCE's createXml reads it unlocked — verifier-M1
+    //     documents this existing gap; the onCrash handler shares it), so a
+    //     concurrent scan-watchdog blacklist write can tear this read.
+    if (cmd == Protocol::Command::blacklistPlugin)
+    {
+        auto path = obj.getProperty ("path").toString();
+        if (path.isEmpty())
+            return Protocol::makeResponse (false, R"("error":"path required")");
+
+        if (pluginManager == nullptr)
+            return Protocol::makeResponse (false, R"("error":"no plugin manager")");
+
+        // Bundle-key normalization — same truncation as the child onCrash
+        // handler (Main.cpp): JUCE's scan skip is an exact-match on the
+        // blacklisted id, and directory-bundle enumeration produces the
+        // inner-DLL id, so a verbatim inner-DLL path would not stop a rescan.
+        auto key = path;
+        const auto contentsIdx = key.indexOf ("\\Contents");
+        if (contentsIdx > 0)
+            key = key.substring (0, contentsIdx);
+
+        pluginManager->addToBlacklistLocked (key);
+        pluginManager->saveCache();
+
+        const auto name = juce::File (path).getFileNameWithoutExtension();
+        return Protocol::makeResponse (true,
+            R"("blacklisted":true,"name":")" + escapeJsonString (name) + "\"");
     }
 
     // --- loadPlugin ---
