@@ -14,15 +14,16 @@
 #include "../analysis/WavExporter.h"
 #include "../utils/CrashLog.h"
 
-#include <cfloat>
-#include <cmath>
-
 //==============================================================================
-// File-static helpers shared by the CommandParser family handler TUs
-// (issue #115, plan option A): the anonymous-namespace block moved verbatim
-// out of the pre-split CommandParser.cpp. includeOrder note: keep this header
-// out of CommandParser.h — it is an implementation detail of the split TUs,
-// not of the class interface.
+// Helpers shared by the CommandParser family handler TUs (issue #115, plan
+// option A): the anonymous-namespace block moved out of the pre-split
+// CommandParser.cpp unchanged, except that its functions carry `inline`
+// instead of `static` so that all six split TUs can use them with internal
+// linkage (an anonymous-namespace `static` cannot cross TUs, and an unused
+// one would warn in every TU that includes it).
+//
+// Keep this header out of CommandParser.h: it is an implementation detail of
+// the split TUs, not part of the class interface.
 //==============================================================================
 
 

@@ -1,8 +1,8 @@
 {
   "issue": 115,
   "grade": "standard",
-  "stage": "dev",
-  "updatedAt": "2026-11-29T05:04:02.026Z",
+  "stage": "review",
+  "updatedAt": "2026-11-29T06:39:50.628Z",
   "tickets": [
     {
       "id": 1,
@@ -22,19 +22,36 @@
     {
       "id": 4,
       "title": "PR + CI + 双轴 review",
-      "state": "todo"
+      "state": "done"
     }
   ],
   "ci": {
-    "run": 0,
+    "run": 1,
     "max": 2,
-    "status": "unknown"
+    "status": "green"
   },
   "review": {
-    "state": "not-started",
+    "state": "running",
     "axes": 2
   },
   "merge": {
     "authorized": false
-  }
+  },
+  "changes": [
+    {
+      "at": "shared-helper-header",
+      "what": "共享 helper 落在新文件 CommandParserShared.h,签名由 static 改为 inline",
+      "why": "匿名 namespace 的 static 无法跨 TU;inline 保持内部链接且不触发各 TU 的 unused-function 警告。方案 A 原文写「共享 static 留在 CommandParser.cpp」,技术上不可行。"
+    },
+    {
+      "at": "proof-test",
+      "what": "新增路由完整性表驱动用例 CommandParserRoutingTests.cpp: protocol commands never fall through the router",
+      "why": "拆分把 14 命令→handler 映射摊到 6 个 TU,漏一条只表现为静默 unknown cmd;原 spec 要求的证明测试清单在此落地。"
+    },
+    {
+      "at": "review-followup",
+      "what": "source/ipc/AGENTS.md 加命令四件套第 2 步改写 + 新增 FILE LAYOUT 段;ADR-0004 行号重定位",
+      "why": "双轴 review 轴1 发现:拆分后文档仍指向 handleCommand 加 case,照做会静默失败;ADR 的 file:line 证据随拆分失效。"
+    }
+  ]
 }
